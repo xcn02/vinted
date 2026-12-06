@@ -3,7 +3,7 @@
 // @namespace    http://tampermonkey.net/
 // @version      5.1
 // @description  Performance maximale avec MutationObserver et Design Premium
-// @author       Gemini
+// @author       xcn
 // @match        *://www.vinted.fr/*
 // @match        *://www.vinted.be/*
 // @updateURL    https://raw.githubusercontent.com/xcn02/vinted/main/Vinted%20-%20Titre%20Ultra-Optimis%C3%A9-5.0.user.js
