@@ -1,11 +1,13 @@
 // ==UserScript==
 // @name         Vinted - Titre Ultra-Optimisé
 // @namespace    http://tampermonkey.net/
-// @version      5.0
+// @version      5.1
 // @description  Performance maximale avec MutationObserver et Design Premium
 // @author       Gemini
 // @match        *://www.vinted.fr/*
 // @match        *://www.vinted.be/*
+// @updateURL    https://raw.githubusercontent.com/xcn02/vinted/main/Vinted%20-%20Titre%20Ultra-Optimis%C3%A9-5.0.user.js
+// @downloadURL  https://raw.githubusercontent.com/xcn02/vinted/main/Vinted%20-%20Titre%20Ultra-Optimis%C3%A9-5.0.user.js
 // @grant        none
 // ==/UserScript==
 
@@ -37,47 +39,66 @@
     `;
     document.head.appendChild(style);
 
-    // 2. Fonction de traitement optimisée
+    const selector = 'a[data-testid*="--overlay-link"]';
+
     function processItems(nodes) {
-        nodes.forEach(node => {
-            // On vérifie si c'est un élément HTML
-            if (!(node instanceof HTMLElement)) return;
+        const links = new Set();
+        for (const node of nodes) {
+            const element = node instanceof Element ? node : node.parentElement;
+            if (!element) continue;
+            const parentLink = element.closest(selector);
+            if (parentLink) links.add(parentLink);
+            element.querySelectorAll(selector).forEach(link => links.add(link));
+        }
 
-            // On cherche les liens d'annonce dans le nouveau nœud
-            const links = node.querySelectorAll('a[data-testid*="--overlay-link"]');
-
-            links.forEach(link => {
-                const container = link.closest('.u-position-relative');
-                if (container && !container.querySelector('.vinted-custom-overlay')) {
-                    const fullTitle = link.getAttribute('title');
-                    if (fullTitle) {
-                        const cleanTitle = fullTitle.split(',')[0];
-                        const overlay = document.createElement('div');
-                        overlay.className = 'vinted-custom-overlay';
-                        overlay.innerText = cleanTitle;
-                        container.appendChild(overlay);
-                    }
-                }
-            });
-        });
-    }
-
-    // 3. Utilisation du MutationObserver (L'élite de l'optimisation JS)
-    const observer = new MutationObserver((mutations) => {
-        for (const mutation of mutations) {
-            if (mutation.addedNodes.length) {
-                processItems(mutation.addedNodes);
+        for (const link of links) {
+            const container = link.closest('.u-position-relative');
+            if (!container) continue;
+            const labelled = (link.getAttribute('aria-labelledby') || '')
+                .split(/\s+/).filter(Boolean)
+                .map(id => document.getElementById(id)?.textContent || '')
+                .join(' ').trim();
+            const fullTitle = link.getAttribute('title')?.trim() ||
+                link.querySelector('[title]')?.getAttribute('title')?.trim() ||
+                labelled;
+            if (!fullTitle) continue;
+            const cleanTitle = fullTitle.split(',')[0].trim();
+            if (!cleanTitle) continue;
+            let overlay = container.querySelector('.vinted-custom-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.className = 'vinted-custom-overlay';
+                overlay.textContent = cleanTitle;
+                container.appendChild(overlay);
+            } else if (overlay.textContent !== cleanTitle) {
+                overlay.textContent = cleanTitle;
             }
         }
+    }
+
+    const observer = new MutationObserver(mutations => {
+        const nodes = new Set();
+        for (const mutation of mutations) {
+            if (mutation.type === 'childList') {
+                if (mutation.target instanceof Element && mutation.target.closest(selector)) {
+                    nodes.add(mutation.target);
+                }
+                mutation.addedNodes.forEach(node => nodes.add(node));
+            } else {
+                nodes.add(mutation.target);
+            }
+        }
+        processItems(nodes);
     });
 
-    // On lance l'observation sur le corps de la page
     observer.observe(document.body, {
         childList: true,
-        subtree: true
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['title', 'aria-labelledby', 'data-testid', 'href']
     });
 
-    // Premier passage pour les éléments déjà présents
     processItems([document.body]);
-
+    console.info('[Vinted Titres 5.1] Script actif');
 })();
